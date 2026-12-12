@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex,nofollow,noarchive" />
+<meta name="theme-color" content="#a8d8f8" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="家計簿" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<title>家計簿</title>
+<style>
+  :root{
+    --ink:#223c52; --ink2:#5b7a94; --line:rgba(120,180,225,.45);
+    --glass:rgba(255,255,255,.66); --glass2:rgba(255,255,255,.82);
+    --sky:#35a9e6; --sky-deep:#0b6cb4; --baby:#a8d8f8; --mint:#3ec6a7;
+    --shadow:0 2px 6px rgba(30,100,160,.10),0 12px 28px rgba(30,100,160,.10);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    color:var(--ink);
+    background:linear-gradient(180deg,#cfeeff 0%,#eaf7ff 34%,#ffffff 100%);
+    min-height:100vh;
+    padding-bottom:calc(76px + env(safe-area-inset-bottom));
+  }
+  /* ---------- 合言葉ゲート ---------- */
+  #gate{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(180deg,#cfeeff,#eaf7ff 55%,#ffffff);z-index:50;padding:24px}
+  #gate .panel{background:var(--glass2);backdrop-filter:blur(14px);border:1px solid var(--line);
+    border-radius:24px;box-shadow:var(--shadow);padding:32px 26px;max-width:340px;width:100%;text-align:center}
+  #gate h1{font-size:22px;margin:0 0 6px;letter-spacing:.06em}
+  #gate .sub{color:var(--ink2);font-size:13px;margin:0 0 20px}
+  #gate input{width:100%;font-size:17px;padding:13px 14px;border-radius:14px;border:1px solid var(--line);
+    background:#fff;color:var(--ink);outline:none;text-align:center}
+  #gate input:focus{border-color:var(--sky);box-shadow:0 0 0 3px rgba(53,169,230,.18)}
+  #gate button{margin-top:14px;width:100%;font-size:16px;font-weight:700;padding:13px;border:none;border-radius:14px;
+    background:linear-gradient(135deg,#57bcf2,#1290d8);color:#fff;cursor:pointer;box-shadow:var(--shadow)}
+  #gate button:active{transform:scale(.98)}
+  #gate .err{display:none;color:#d3547a;font-size:13px;margin:14px 0 0}
+  #gate .err.show{display:block}
+  /* ---------- 本体 ---------- */
+  #app{display:none}
+  header.top{padding:20px 18px 4px;display:flex;align-items:baseline;justify-content:space-between}
+  header.top h1{font-size:20px;margin:0;letter-spacing:.05em}
+  header.top .gen{font-size:11px;color:var(--ink2)}
+  main{padding:6px 14px 10px;max-width:560px;margin:0 auto}
+  .view{display:none;animation:fade .28s ease}
+  .view.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  .card{background:var(--glass);backdrop-filter:blur(12px);border:1px solid var(--line);
+    border-radius:20px;box-shadow:var(--shadow);padding:16px;margin:12px 0}
+  .card h2{font-size:14px;margin:0 0 10px;color:var(--sky-deep);letter-spacing:.04em}
+  .card h3{font-size:13px;margin:14px 0 6px;color:var(--ink)}
+  .row{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;font-size:13.5px}
+  .row .k{color:var(--ink2)}
+  .row .v{font-weight:700;font-variant-numeric:tabular-nums}
+  .row.total{border-top:1px dashed var(--line);margin-top:6px;padding-top:9px;font-size:15px}
+  .note{font-size:11.5px;color:var(--ink2);line-height:1.55}
+  .yen{font-variant-numeric:tabular-nums}
+  /* ゲージ */
+  .gauges{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .gauge-card{background:var(--glass);backdrop-filter:blur(12px);border:1px solid var(--line);
+    border-radius:20px;box-shadow:var(--shadow);padding:14px 10px 12px;text-align:center}
+  .gauge-card .wname{font-size:13px;font-weight:700;color:var(--sky-deep);margin-bottom:2px}
+  .ringwrap{position:relative;width:118px;height:118px;margin:2px auto}
+  .ringwrap svg{transform:rotate(-90deg)}
+  .ring-bg{fill:none;stroke:rgba(140,195,240,.30);stroke-width:11}
+  .ring-fg{fill:none;stroke:url(#gradSky);stroke-width:11;stroke-linecap:round;
+    transition:stroke-dashoffset 1s cubic-bezier(.22,.8,.3,1)}
+  .ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring-center .lbl{font-size:10px;color:var(--ink2)}
+  .ring-center .amt{font-size:16.5px;font-weight:800;font-variant-numeric:tabular-nums}
+  .gauge-card .sub2{font-size:11px;color:var(--ink2);line-height:1.5}
+  .gauge-card .outlook{font-size:12px;margin-top:4px}
+  .gauge-card .hero-main{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 2px}
+  .gauge-card .hero-main .lbl{font-size:11px;color:var(--ink2)}
+  .gauge-card .hero-main .amt{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.35}
+  .gauge-card .flow{font-size:11px;color:var(--ink2);line-height:1.65;margin-top:9px;padding-top:9px;border-top:1px dashed var(--line)}
+  /* 共有の主役カード (残高・使った分・これからかかる分) */
+  .shero .sbal{padding:2px 0 10px;border-bottom:1px dashed var(--line);margin-bottom:8px}
+  .shero .sbal .sk{font-size:12.5px;color:var(--ink2)}
+  .shero .sbal .sdate{font-size:11px;margin-left:7px}
+  .shero .sbal .sv{font-size:27px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.25}
+  .shero .srow{display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;font-size:14.5px}
+  .shero .srow .sk{color:var(--ink2)}
+  .shero .srow .sv{font-weight:800;font-variant-numeric:tabular-nums;font-size:17px}
+  .shero .verdict{margin-top:11px;padding:10px 12px;border-radius:13px;font-size:14.5px;font-weight:800;text-align:center}
+  .shero .verdict.ok{background:rgba(62,198,167,.16);color:#17705a}
+  .shero .verdict.warn{background:#ffeef4;color:#d3547a}
+  /* リスト */
+  .item{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed rgba(120,180,225,.28);font-size:13.5px}
+  .item:last-child{border-bottom:none}
+  .item .nm{min-width:0}
+  .item .nm .sub{display:block;font-size:11px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .am{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .item.dim{opacity:.48}
+  .badge{display:inline-block;font-size:10px;padding:1px 7px;border-radius:99px;background:#e3f2fd;color:var(--sky-deep);margin-left:6px;vertical-align:1px}
+  .badge.warn{background:#ffeef4;color:#d3547a}
+  .neg{color:#d3547a}
+  /* バーチャート */
+  .bars{display:flex;align-items:flex-end;gap:5px;height:110px;padding-top:8px}
+  .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+  .bar .col{width:100%;max-width:30px;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,#7cc4f0,#35a9e6)}
+  .bar .bl{font-size:9.5px;color:var(--ink2);white-space:nowrap}
+  .bar .bv{font-size:9.5px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+  /* ボトムナビ */
+  nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:40;
+    background:rgba(255,255,255,.86);backdrop-filter:blur(16px);border-top:1px solid var(--line);
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom));display:flex}
+  nav.bottom button{flex:1;background:none;border:none;font:inherit;font-size:11px;color:var(--ink2);
+    padding:7px 0 5px;border-radius:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+  nav.bottom button .ic{font-size:19px;line-height:1}
+  nav.bottom button.active{color:var(--sky-deep);background:rgba(168,216,248,.35);font-weight:700}
+  nav.bottom button:active{transform:scale(.96)}
+  .hero{text-align:center;padding:8px 0 2px}
+  .hero .big{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+  .hero .lbl{font-size:12px;color:var(--ink2)}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .kpi{background:rgba(255,255,255,.55);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+  .kpi .v{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+  .kpi .k{font-size:11px;color:var(--ink2)}
+</style>
+</head>
+<body>
+
+<!-- 合言葉ゲート：通過するまで本体は描画されない -->
+<div id="gate">
+  <div class="panel">
+    <h1>家計簿</h1>
+    <p class="sub">合言葉を入れてね</p>
+    <input type="text" id="gateInput" placeholder="合言葉" autocomplete="off" autocapitalize="off" aria-label="合言葉" />
+    <button id="gateBtn" type="button">ひらく</button>
+    <p class="err" id="gateErr">合言葉が違うか、データを読み込めませんでした</p>
+  </div>
+</div>
+
+<div id="app">
+  <header class="top">
+    <h1>家計簿</h1>
+    <span class="gen" id="genAt"></span>
+  </header>
+  <main>
+    <section class="view" id="view-home"></section>
+    <section class="view" id="view-book"></section>
+    <section class="view" id="view-budget"></section>
+    <section class="view" id="view-salary"></section>
+    <section class="view" id="view-assets"></section>
+  </main>
+  <nav class="bottom" id="bottomNav">
+    <button data-view="home" class="active"><span class="ic">🏠</span>ホーム</button>
+    <button data-view="book"><span class="ic">📖</span>家計簿</button>
+    <button data-view="budget"><span class="ic">🎯</span>予算</button>
+    <button data-view="salary"><span class="ic">💴</span>給与</button>
+    <button data-view="assets"><span class="ic">💎</span>資産</button>
+  </nav>
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="gradSky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7cc4f0"/><stop offset="100%" stop-color="#1290d8"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<script>
+"use strict";
+/* ============ 暗号化データ (data.json) の読み込み ============
+   data.json は {"v":2,"kdf":"PBKDF2","hash":"SHA-256","iter":600000,
+   "salt":b64(16B),"iv":b64(12B),"ct":b64(暗号文+16Bタグ)} のエンベロープ。
+   鍵は入力された合言葉 (UTF-8) から PBKDF2-HMAC-SHA256 で導出する。
+   合言葉はどこにも保存しない (localStorage / sessionStorage 不使用)。 */
+function b64ToBytes(b64){
+  var bin = atob(b64), arr = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+async function deriveKey(passphrase, saltBytes, iter){
+  var base = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: saltBytes, iterations: iter || 210000, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+}
+async function unlock(passphrase){
+  var res = await fetch("data.json", { cache: "no-store" });
+  if (!res.ok) throw new Error("fetch failed");
+  var env = await res.json();
+  var key = await deriveKey(passphrase, b64ToBytes(env.salt), env.iter);
+  var plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64ToBytes(env.iv) }, key, b64ToBytes(env.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+/* ============ 描画 ============ */
+var D = null;
+function yen(n){
+  if (n == null || isNaN(n)) return "—";
+  var s = Math.round(Math.abs(n)).toLocaleString("ja-JP");
+  return (n < 0 ? "−¥" : "¥") + s;
+}
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function mdLabel(iso){
+  if (!iso) return "";
+  var p = iso.split("-");
+  return p.length >= 3 ? (Number(p[1]) + "/" + Number(p[2])) : iso;
+}
+function monthLabel(m){
+  if (!m) return "";
+  var p = m.split("-");
+  return p[0] + "年" + Number(p[1]) + "月";
+}
+
+/* 見通しの金額表示：プラスは金額、0ちょうど・マイナスは言葉で出す（主役に ¥0 や大きなマイナスを出さない） */
+function outlookWords(n){
+  if (n == null || isNaN(n)) return "—";
+  if (n > 0) return yen(n);
+  if (n === 0) return "ちょうど使い切る見通し";
+  return "あと " + yen(-n) + " たりない見通し";
+}
+/* 月末に残る見通し（本家の headlineRemaining が正本。未取得のときは null のまま＝金額を出さない） */
+function remainingOf(w){
+  if (w.headlineRemaining != null) return w.headlineRemaining;
+  return null;
+}
+/* 使っていい金額（本家の headlineUsable が正本。未取得のときは null のまま） */
+function usableOf(w){
+  if (w.headlineUsable != null) return w.headlineUsable;
+  return null;
+}
+
+function heroCard(name, w){
+  var bonus = w.bonusExcluded || 0;
+  var rem = remainingOf(w);
+  var usable = usableOf(w);
+  var income = (w.incomePending || 0) + bonus;
+  var html = '<div class="gauge-card"><div class="wname">' + esc(name) + '</div>' +
+    '<div class="hero-main"><span class="lbl">月末に残る見通し</span>' +
+    '<span class="amt">' + outlookWords(rem) + '</span></div>';
+  if (bonus > 0){
+    html += '<div class="sub2">この見通しのうち、賞与の見込み ' + yen(bonus) + '</div>';
+  }
+  var sub;
+  if (usable == null) sub = '残高が未取得のため、金額を出せていません';
+  else if (usable > 0) sub = '使っても大丈夫なのは ' + yen(usable) + ' まで';
+  else if (usable === 0) sub = '使える分はちょうど使い切る見通し';
+  else sub = '使える分はあと ' + yen(-usable) + ' たりない見通し';
+  if (bonus > 0 && usable != null) sub += '（賞与の見込み ' + yen(bonus) + ' を含む）';
+  html += '<div class="outlook">' + sub + '</div>';
+  if (w.balance != null){
+    html += '<div class="flow">今の残高 ' + yen(w.balance) + ' ＋ 入ってくるお金 ' + yen(income) +
+      ' − 出ていく支払い ' + yen(w.committedUnpaid) + ' ＝ 残る ' + outlookWords(rem) + '</div>';
+  }
+  if ((w.safetyLine || 0) > 0){
+    html += '<div class="sub2">安全ライン ' + yen(w.safetyLine) + '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function sharedMainCard(){
+  var s = D.figures.sharedSummary;
+  if (!s) return '';
+  var w = D.figures.shared;
+  var h = '<div class="card shero"><h2>共有（口座まわり）</h2>';
+  if (s.balance != null){
+    h += '<div class="sbal"><div class="sk">共有口座（三井住友銀行）の残高' +
+      (s.balanceDate ? '<span class="sdate">' + mdLabel(s.balanceDate) + '時点</span>' : '') +
+      '</div><div class="sv">' + yen(s.balance) + '</div></div>';
+  }
+  h += '<div class="srow"><span class="sk">今月使った分</span><span class="sv">' + yen(s.spent) + '</span></div>';
+  h += '<div class="srow"><span class="sk">これからかかる分（未払い）</span><span class="sv">' + yen(s.upcomingCash) + '</span></div>';
+  h += '<p class="note" style="margin:2px 0 0">確定支払いの未払い分 ' + yen(w.committedUnpaid) + '（カード請求・家賃など、今後引き落とされる分）</p>';
+  h += '<div class="srow"><span class="sk">今月の消費見通し</span><span class="sv">' + yen(s.consumptionOutlook) + '</span></div>';
+  var rem = remainingOf(w);
+  if ((w.bonusExcluded || 0) > 0){
+    h += '<p class="note" style="margin:2px 0 0">この見通しのうち、賞与の見込み ' + yen(w.bonusExcluded) + '</p>';
+  }
+  if (rem == null){
+    h += '<div class="verdict warn">残高が未取得のため、月末の見通しを出せていません</div>';
+  } else if (rem > 0){
+    h += '<div class="verdict ok">このままだと月末の残高は約 ' + yen(rem) + ' の見込み</div>';
+  } else if (rem === 0){
+    h += '<div class="verdict ok">このままだと月末はちょうど使い切る見込み</div>';
+  } else {
+    h += '<div class="verdict warn">このままだと月末は約 ' + yen(-rem) + ' 足りなくなる見込み</div>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function freshnessHtml(){
+  var f = (D.figures && D.figures.freshness) || {};
+  var msgs = [];
+  var mf = f.moneyForward || {};
+  if (mf.neverSynced){
+    msgs.push('マネーフォワードがまだ同期されていません。残高や明細は表示できていません。');
+  } else if (mf.stale){
+    msgs.push('マネーフォワードの同期が止まっています（最終同期: ' + esc((mf.lastSyncAt || '').slice(0, 16).replace('T', ' ')) + '）。数字は古い可能性があります。');
+  } else if ((mf.currentMonthTxnCount || 0) === 0){
+    msgs.push('今月のマネーフォワード明細はまだ0件です。カード速報が先行して反映されています。');
+  }
+  var mh = f.manualHoldings || {};
+  (mh.holdings || []).forEach(function(x){
+    if (x.stale) msgs.push(esc(x.broker) + '（' + esc(x.fundName) + '）の評価額が古くなっています（' + esc(x.asOf || '') + '時点・' + x.ageDays + '日前）。');
+  });
+  if (!msgs.length) return '';
+  return '<div class="card" style="background:#fff7e8;border-color:rgba(230,180,80,.55)"><h2 style="color:#a86e00">データの鮮度</h2>' +
+    msgs.map(function(m){ return '<p class="note" style="color:#7a5a10;margin:4px 0">⚠ ' + m + '</p>'; }).join("") + '</div>';
+}
+
+function mailItem(a){
+  var negBadge = a.amount < 0 ? '<span class="badge warn">取消・返品</span>' : '';
+  return '<div class="item"><div class="nm">' + esc(a.storeName) + negBadge +
+    '<span class="sub">' + esc(a.usedAt) + ' ・ ' + esc(a.card || "") + '</span></div>' +
+    '<div class="am' + (a.amount < 0 ? ' neg' : '') + '">' + yen(a.amount) + '</div></div>';
+}
+
+function nextDayLabel(day){
+  var mk = (D.figures.monthKey || "").split("-");
+  var y = Number(mk[0]), m = Number(mk[1]);
+  var todayDay = Number((D.generatedAt || "").slice(8, 10)) || 1;
+  if (day < todayDay){ m += 1; if (m > 12){ m = 1; y += 1; } }
+  return m + "/" + day;
+}
+
+function renderHome(){
+  var w = D.figures;
+  var h = freshnessHtml();
+  h += '<div class="gauges">' + heroCard("わたし用", w.personal) + heroCard("共有", w.shared) + '</div>';
+  h += sharedMainCard();
+  h += '<div class="card"><h2>メール速報（共有カード Olive）</h2>';
+  h += D.mailAlerts.slice(0, 5).map(mailItem).join("");
+  h += '<p class="note">共有カード（Olive）の利用速報。マネーフォワード未反映の分も含む速報値です。</p></div>';
+  h += '<div class="card"><h2>次の支払い</h2>';
+  h += (w.nextPayments || []).map(function(u){
+    return '<div class="item' + (u.coveredByStatement ? ' dim' : '') + '"><div class="nm">' + esc(u.name) +
+      '<span class="sub">' + nextDayLabel(u.day) + ' ・ ' + (u.wallet === "shared" ? "共有" : (u.wallet === "split" ? "わたし用／共有" : "わたし用")) +
+      (u.coveredByStatement ? ' ・ カード請求に含まれる' : '') + (u.paidThisMonth ? ' ・ 支払済' : '') + '</span></div>' +
+      '<div class="am">' + yen(u.amount) + '</div></div>';
+  }).join("");
+  h += '</div>';
+  document.getElementById("view-home").innerHTML = h;
+}
+
+function renderBook(){
+  var months = (D.months || []).slice().reverse();
+  var h = '<div class="card"><h2>月別の収支（マネーフォワード）</h2>';
+  var bars = (D.months || []).slice(-7);
+  var max = Math.max.apply(null, bars.map(function(m){ return m.expenseTotal || 0; }).concat([1]));
+  h += '<div class="bars">' + bars.map(function(m){
+    var hh = Math.max(3, Math.round((m.expenseTotal || 0) / max * 62));
+    return '<div class="bar"><span class="bv">' + Math.round((m.expenseTotal || 0) / 1000) + 'k</span>' +
+      '<div class="col" style="height:' + hh + 'px"></div><span class="bl">' + Number(m.month.split("-")[1]) + '月</span></div>';
+  }).join("") + '</div>';
+  h += months.map(function(m){
+    var cats = (m.expenses || []).slice(0, 5).map(function(c){
+      return '<div class="row"><span class="k">' + esc(c.name) + '</span><span class="v">' + yen(c.amount) + '</span></div>';
+    }).join("");
+    return '<h3>' + monthLabel(m.month) + '（支出 ' + yen(m.expenseTotal) + '）</h3>' + cats;
+  }).join("");
+  h += '</div>';
+  h += '<div class="card"><h2>メール速報（共有カード Olive・最新100件）</h2>' + D.mailAlerts.map(mailItem).join("") +
+    '<p class="note">明細の詳細は本家の家計簿アプリ側でのみ表示しています。</p></div>';
+  document.getElementById("view-book").innerHTML = h;
+}
+
+function walletBudget(title, w, items){
+  var h = '<div class="card"><h2>' + esc(title) + '</h2>';
+  h += '<div class="row"><span class="k">予測収入</span><span class="v">' + yen(w.predicted) + '</span></div>';
+  h += '<div class="row"><span class="k">　うち入金済み / 入金待ち</span><span class="v">' + yen(w.incomeReceived) + ' / ' + yen(w.incomePending) + '</span></div>';
+  h += '<div class="row"><span class="k">確定支払い（今月の消費分）</span><span class="v">−' + yen(w.committedAccrual) + '</span></div>';
+  h += '<div class="row"><span class="k">生活費の見込み</span><span class="v">−' + yen(w.livingForecast) + '</span></div>';
+  h += '<div class="row"><span class="k">使った分</span><span class="v">−' + yen(w.spent) + '</span></div>';
+  h += '<div class="row total"><span class="k">消費見通し（発生主義）</span><span class="v">' + yen(w.consumptionOutlook) + '</span></div>';
+  if ((w.safetyLine || 0) > 0){
+    h += '<div class="row"><span class="k">安全ライン</span><span class="v">−' + yen(w.safetyLine) + '</span></div>';
+    h += '<div class="row total"><span class="k">無理なく使える目安</span><span class="v">' + yen(w.usableAfterSafety) + '</span></div>';
+  }
+  h += '<h3>お金の動き（現金主義）</h3>';
+  h += '<div class="row"><span class="k">現在の残高</span><span class="v">' + yen(w.balance) + '</span></div>';
+  h += '<div class="row"><span class="k">確定支払い（現金）</span><span class="v">' + yen(w.committed) + '</span></div>';
+  h += '<div class="row"><span class="k">　うち支払済み / 未払い</span><span class="v">' + yen(w.committedPaid) + ' / ' + yen(w.committedUnpaid) + '</span></div>';
+  h += '<div class="row total"><span class="k">月末残高の見通し</span><span class="v">' + yen(w.balanceOutlook) + '</span></div>';
+  h += '<h3>確定支払いの内訳</h3>';
+  h += items.map(function(it){
+    var mainAmt = it.cash > 0 ? it.cash : it.consumption;
+    var sub = [];
+    if (it.coveredByStatement) sub.push('カード請求に含まれるため別枠で数えない');
+    if (it.paidThisMonth) sub.push('支払済み');
+    if (it.cash > 0 && it.consumption > 0 && it.cash !== it.consumption) sub.push('消費 ' + yen(it.consumption) + ' ・ 現金 ' + yen(it.cash));
+    if (it.payDate) sub.push(mdLabel(it.payDate) + ' 支払い');
+    else if (it.payDay) sub.push('毎月' + it.payDay + '日');
+    if (it.viaCard) sub.push(it.viaCard + '経由');
+    return '<div class="item' + (it.coveredByStatement ? ' dim' : '') + '"><div class="nm">' + esc(it.name) +
+      (it.status === "estimate" ? '<span class="badge">見込み</span>' : '') +
+      (it.isCardStatement ? '<span class="badge">カード請求</span>' : '') +
+      '<span class="sub">' + esc(sub.join(' ・ ')) + '</span></div>' +
+      '<div class="am">' + yen(mainAmt) + '</div></div>';
+  }).join("");
+  h += '</div>';
+  return h;
+}
+
+function renderBudget(){
+  var F = D.figures;
+  var h = walletBudget("わたし用", F.personal, D.committedItems.personal || []);
+  h += walletBudget("共有", F.shared, D.committedItems.shared || []);
+  var L = F.livingForecast, A = F.living || {};
+  h += '<div class="card"><h2>今月の生活費</h2>';
+  h += '<div class="row"><span class="k">食費（概算 ' + yen(L.food.estimate) + ' / 実績 ' + yen((A.food || {}).total) + '）</span><span class="v">見込み ' + yen(L.food.remaining) + '</span></div>';
+  h += '<div class="row"><span class="k">　うち食料品 → 共有</span><span class="v">' + yen(L.food.groceryRemaining) + '</span></div>';
+  h += '<div class="row"><span class="k">　見込みの配分 わたし用 / 共有</span><span class="v">' + yen(L.food.personal) + ' / ' + yen(L.food.shared) + '</span></div>';
+  h += '<div class="row"><span class="k">交通費（概算 ' + yen(L.transport.estimate) + ' / 実績 ' + yen((A.transport || {}).total) + '）</span><span class="v">見込み ' + yen(L.transport.remaining) + '</span></div>';
+  h += '<div class="row"><span class="k">　見込みの配分 わたし用 / 共有</span><span class="v">' + yen(L.transport.personal) + ' / ' + yen(L.transport.shared) + '</span></div>';
+  h += '<div class="row"><span class="k">医療費（概算 ' + yen(L.medical.estimate) + ' / 実績 ' + yen((A.medical || {}).total) + '）→ 共有</span><span class="v">見込み ' + yen(L.medical.remaining) + '</span></div>';
+  h += '<p class="note">食料品は共有カード払いのため共有側で計算。医療費は共有で計算。その他はメール速報の実績比率で按分した目安です。</p>';
+  var basisNotes = [];
+  ['food', 'transport', 'medical'].forEach(function(k){
+    if (L[k].mailRatioBasis && L[k].mailRatioBasis !== 'current') basisNotes.push('按分は前月比率による仮按分（' + k + '）');
+  });
+  if (F.apportionment && F.apportionment.splitRatioBasis && F.apportionment.splitRatioBasis !== 'current'){
+    basisNotes.push('カード請求の按分は仮按分です');
+  }
+  if (basisNotes.length) h += '<p class="note">⚠ ' + esc(basisNotes.join('／')) + '</p>';
+  h += '</div>';
+  var adds = (D.additions || []).filter(function(a){ return a.month === D.month; });
+  if (adds.length){
+    h += '<div class="card"><h2>予測収入の追加項目</h2>' + adds.map(function(a){
+      return '<div class="row"><span class="k">' + esc(a.name) + (a.estimate ? '（見込み）' : '') + '</span><span class="v">' + yen(a.amount) + '</span></div>';
+    }).join("") + '</div>';
+  }
+  h += '<div class="card"><h2>共有口座への拠出</h2>' +
+    '<div class="row"><span class="k">ひなの → 共有</span><span class="v">' + yen(D.contributions.hinano) + '</span></div>' +
+    '<div class="row"><span class="k">パートナー → 共有</span><span class="v">' + yen(D.contributions.haruka) + '</span></div></div>';
+  document.getElementById("view-budget").innerHTML = h;
+}
+
+function renderSalary(){
+  var s = D.salary;
+  var h = '<div class="card"><div class="hero"><div class="lbl">基本給</div><div class="big">' + yen(s.baseSalary) + '</div>' +
+    '<div class="lbl">固定残業代 ' + yen(s.fixedOvertime) + '（合わせて ' + yen((s.baseSalary || 0) + (s.fixedOvertime || 0)) + '）</div></div>' +
+    '<div class="kpis" style="margin-top:12px">' +
+    '<div class="kpi"><div class="v">' + yen(s.latestNet) + '</div><div class="k">直近の月給手取り</div></div>' +
+    '<div class="kpi"><div class="v">' + yen(s.cumulativeNet) + '</div><div class="k">累計手取り</div></div></div></div>';
+  if (s.latestBonus){
+    h += '<div class="card"><h2>直近の賞与（手取り）</h2>' +
+      '<div class="item"><div class="nm">' + monthLabel(s.latestBonus.period) + '</div><div class="am">' + yen(s.latestBonus.net) + '</div></div>' +
+      '<p class="note">給与は要約のみ表示しています（月別・賞与の履歴は本家アプリ側のみ）。</p></div>';
+  }
+  document.getElementById("view-salary").innerHTML = h;
+}
+
+function renderAssets(){
+  var a = D.assets;
+  var h = '<div class="card"><div class="hero"><div class="lbl">総資産</div><div class="big">' + yen(a.total) + '</div></div></div>';
+  h += '<div class="card"><h2>口座・ポイント（マネーフォワード）</h2>';
+  (a.mf.categories || []).forEach(function(c){
+    h += '<h3>' + esc(c.name) + '　' + yen(c.amount) + '</h3>';
+    (c.accounts || []).forEach(function(ac){
+      h += '<div class="row"><span class="k">' + esc(ac.name) + '</span><span class="v">' + yen(ac.amount) + '</span></div>';
+    });
+  });
+  h += '</div>';
+  var staleByBroker = {};
+  ((((D.figures || {}).freshness || {}).manualHoldings || {}).holdings || []).forEach(function(x){ staleByBroker[x.broker] = x; });
+  h += '<div class="card"><h2>証券・年金（手動記録）</h2>' +
+    (a.holdings || []).map(function(x){
+      var st = staleByBroker[x.broker];
+      var badge = (st && st.stale) ? '<span class="badge warn">評価が古い</span>' : '';
+      return '<div class="item"><div class="nm">' + esc(x.broker) + ' ・ ' + esc(x.fundName) + badge +
+        '<span class="sub">' + esc(x.asOf || "") + '時点' + (st ? '（' + st.ageDays + '日前）' : '') + '</span></div>' +
+        '<div class="am">' + yen(x.currentValue) + '<span class="sub" style="display:block;text-align:right">+' + yen(x.gain).replace("¥", "¥") + '（' + esc(x.gainPct) + '%）</span></div></div>';
+    }).join("") +
+    '<p class="note">マネーフォワード未連携のため、記録時点の評価額です。</p></div>';
+  if (D.sync) {
+    h += '<p class="note" style="text-align:center">マネーフォワード残高基準日: ' + esc(D.sync.balanceDate || "") + '</p>';
+  }
+  document.getElementById("view-assets").innerHTML = h;
+}
+
+function renderAll(){
+  document.getElementById("genAt").textContent = "更新: " + (D.generatedAt || "").slice(0, 16).replace("T", " ");
+  renderHome(); renderBook(); renderBudget(); renderSalary(); renderAssets();
+}
+
+/* ============ ナビ ============ */
+document.getElementById("bottomNav").addEventListener("click", function(e){
+  var btn = e.target.closest("button");
+  if (!btn) return;
+  var v = btn.getAttribute("data-view");
+  document.querySelectorAll("nav.bottom button").forEach(function(b){ b.classList.toggle("active", b === btn); });
+  document.querySelectorAll(".view").forEach(function(s){ s.classList.toggle("active", s.id === "view-" + v); });
+  window.scrollTo(0, 0);
+});
+
+/* ============ ゲート ============ */
+var gateBtn = document.getElementById("gateBtn");
+var gateInput = document.getElementById("gateInput");
+var gateErr = document.getElementById("gateErr");
+function tryUnlock(){
+  var pass = gateInput.value;
+  if (!pass) return;
+  gateErr.classList.remove("show");
+  gateBtn.textContent = "読み込み中…";
+  gateBtn.disabled = true;
+  unlock(pass).then(function(data){
+    D = data;
+    renderAll();
+    document.getElementById("gate").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    document.querySelector('#view-home').classList.add("active");
+  }).catch(function(){
+    /* 復号に失敗したら何も表示しない (エラー文言のみ) */
+    gateErr.classList.add("show");
+    gateBtn.textContent = "ひらく";
+    gateBtn.disabled = false;
+    gateInput.value = "";
+  });
+}
+gateBtn.addEventListener("click", tryUnlock);
+gateInput.addEventListener("keydown", function(e){ if (e.key === "Enter") tryUnlock(); });
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}
+</script>
+</body>
+</html>
